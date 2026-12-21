@@ -120,9 +120,16 @@ body {
 
 #thought-bubble {
   position: absolute;
-  /* Убираем старые top / left / right, ими теперь управляет JS */
-  max-width: 260px;
+  background-color: #ffffff;
+  color: #1a1a2e;
+  padding: 10px 16px;
+  border-radius: 16px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  max-width: 280px;
   text-align: center;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
   pointer-events: none;
   z-index: 20;
 }
