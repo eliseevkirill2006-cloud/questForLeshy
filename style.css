@@ -120,18 +120,11 @@ body {
 
 #thought-bubble {
   position: absolute;
-  top: 40px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: #fff;
-  color: #16213e;
-  padding: 12px 20px;
-  border-radius: 24px;
-  font-size: 14px;
-  font-weight: 600;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  /* Убираем старые top / left / right, ими теперь управляет JS */
+  max-width: 260px;
+  text-align: center;
+  pointer-events: none;
   z-index: 20;
-  transition: opacity 0.3s;
 }
 
 #thought-bubble::after {
