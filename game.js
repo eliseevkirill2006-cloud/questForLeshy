@@ -27,9 +27,9 @@ const Locations = {
       { id: 'key', emoji: '🔑', x: 60, y: 70, w: 50, h: 50,
         action: () => collectItem('key', 'Ключ') },
       { id: 'door', emoji: '🚪', x: 820, y: 40, w: 90, h: 140,
-        action: () => tryOpenDoor() },
+        action: () => State.flags.doorOpened ? goTo('corridor') : tryOpenDoor() },
       { id: 'note', emoji: '📜', x: 300, y: 80, w: 45, h: 45,
-        action: () => showThought('На стене висит странная схема...') }
+        action: () => showThought('На стене висит странная схема: ⚙️ + 🔧 = 🔩') }
     ]
   },
   corridor: {
@@ -38,8 +38,10 @@ const Locations = {
     objects: [
       { id: 'part1', emoji: '⚙️', x: 200, y: 90, w: 50, h: 50,
         action: () => collectItem('part1', 'Шестерёнка') },
-      { id: 'lever', emoji: '🎚️', x: 700, y: 70, w: 55, h: 70,
+      { id: 'lever', emoji: '🎚️', x: 520, y: 70, w: 55, h: 70,
         action: () => tryPullLever() },
+      { id: 'workshop_door', emoji: '🚪', x: 820, y: 40, w: 90, h: 140,
+        action: () => goTo('workshop') },
       { id: 'back_door', emoji: '🚪', x: 30, y: 40, w: 80, h: 130,
         action: () => goTo('room') }
     ]
@@ -96,17 +98,18 @@ function renderLocation() {
     el.style.display = 'flex';
     el.style.justifyContent = 'center';
     el.style.alignItems = 'center';
+    el.style.cursor = 'pointer';
 
-    // Скрываем уже собранные предметы
+    // Скрываем уже собранные или использованные предметы
     if (isCollected(obj.id)) el.classList.add('collected');
 
     el.addEventListener('click', () => {
+      if (State.flags.escaped) return;
       State.attempts = 0;
       obj.action();
     });
 
     el.addEventListener('mouseenter', () => {
-      // Контекстная анимация персонажа при наведении
       character.classList.add('thinking');
       setTimeout(() => character.classList.remove('thinking'), 600);
     });
@@ -115,6 +118,11 @@ function renderLocation() {
   });
 
   renderInventory();
+
+  // Если игра уже пройдена при загрузке сохранения — показываем финальный экран
+  if (State.flags.escaped) {
+    showFinalScreen();
+  }
 }
 
 function renderInventory() {
@@ -125,7 +133,7 @@ function renderInventory() {
     slot.className = 'inventory-slot';
     if (State.selectedItem === itemId) slot.classList.add('selected');
     slot.textContent = item.emoji;
-    slot.title = item.name + ' (ПКМ — убрать)';
+    slot.title = item.name + ' (ЛКМ — выбрать/снять выбор)';
 
     slot.addEventListener('click', () => {
       State.selectedItem = State.selectedItem === itemId ? null : itemId;
@@ -135,11 +143,11 @@ function renderInventory() {
 
     slot.addEventListener('contextmenu', (e) => {
       e.preventDefault();
-      State.inventory = State.inventory.filter(i => i !== itemId);
-      if (State.selectedItem === itemId) State.selectedItem = null;
-      showThought('Предмет убран');
-      renderLocation();
-      saveProgress();
+      if (State.selectedItem === itemId) {
+        State.selectedItem = null;
+        showThought('Выбор предмета снят');
+        renderLocation();
+      }
     });
 
     inventorySlots.appendChild(slot);
@@ -147,12 +155,18 @@ function renderInventory() {
 }
 
 function isCollected(id) {
+  if (id === 'key') return State.flags.keyCollected;
+  if (id === 'part1') return State.inventory.includes('part1') || State.flags.mechanismFixed;
+  if (id === 'part2') return State.inventory.includes('part2') || State.flags.mechanismFixed;
   return State.inventory.includes(id);
 }
 
 // -------------------- ДЕЙСТВИЯ --------------------
 function collectItem(id, name) {
-  if (State.inventory.includes(id)) return;
+  if (isCollected(id)) return;
+
+  if (id === 'key') State.flags.keyCollected = true;
+  if (id === 'part1' || id === 'part2') State.flags.mechanismPartsCollected++;
 
   State.inventory.push(id);
   character.classList.add('happy');
@@ -162,11 +176,12 @@ function collectItem(id, name) {
   renderLocation();
   saveProgress();
 }
+
 function tryOpenDoor() {
-if (!State.inventory.includes('key')) {
-  showThought('Дверь заперта. Нужен ключ.');
-  return;
-}
+  if (!State.inventory.includes('key')) {
+    showThought('Дверь заперта. Нужен ключ.');
+    return;
+  }
   if (State.selectedItem !== 'key') {
     showThought('Ключ есть, но нужно выбрать его в инвентаре.');
     return;
@@ -187,21 +202,25 @@ function tryPullLever() {
 
   State.flags.leverFound = true;
   State.flags.escaped = true;
-  showCutscene('Рычаг сработал — вы нашли выход!', () => {
-    saveProgress();
-  });
+  saveProgress();
+  showFinalScreen();
 }
 
 function tryFixMechanism() {
+  if (State.flags.mechanismFixed) {
+    showThought('Механизм уже исправно работает!');
+    return;
+  }
+
   const hasPart1 = State.inventory.includes('part1');
   const hasPart2 = State.inventory.includes('part2');
 
   if (!hasPart1 || !hasPart2) {
-    showThought('Механизму не хватает деталей.');
+    showThought('Механизму не хватает деталей (нужны шестерёнка и гайка).');
     return;
   }
   if (State.selectedItem !== 'part1' && State.selectedItem !== 'part2') {
-    showThought('Выберите деталь в инвентаре.');
+    showThought('Выберите одну из деталей в инвентаре.');
     return;
   }
 
@@ -221,7 +240,7 @@ function goTo(locationId) {
   saveProgress();
 }
 
-// -------------------- НЕВЕРБАЛЬНЫЕ ПОДСКАЗКИ --------------------
+// -------------------- НЕВЕРБАЛЬНЫЕ ПОДСКАЗКИ И КАТСЦЕНЫ --------------------
 let thoughtTimeout = null;
 
 function showThought(text) {
@@ -246,6 +265,12 @@ function showCutscene(text, callback) {
   }, 2500);
 }
 
+function showFinalScreen() {
+  cutscene.textContent = 'Игра пройдена';
+  cutscene.classList.remove('hidden');
+  character.classList.add('happy');
+}
+
 // -------------------- СИСТЕМА ПОДСКАЗОК --------------------
 btnHint.addEventListener('click', () => {
   const hint = getHint();
@@ -255,14 +280,14 @@ btnHint.addEventListener('click', () => {
 });
 
 function getHint() {
-  if (!State.inventory.includes('key') && !State.flags.doorOpened)
+  if (State.flags.escaped)
+    return '🎉 Вы уже прошли игру! Нажмите «Сброс», чтобы начать заново.';
+  if (!State.flags.keyCollected && !State.flags.doorOpened)
     return '💡 Осмотритесь: в комнате есть что-то полезное';
   if (State.inventory.includes('key') && !State.flags.doorOpened)
     return '💡 Выберите ключ в инвентаре и нажмите на дверь';
-  if (!State.flags.doorOpened)
-    return '💡 Откройте дверь ключом';
   if (!State.flags.mechanismFixed)
-    return '💡 Найдите детали механизма в коридоре и мастерской';
+    return '💡 Найдите шестерёнку в коридоре и гайку в мастерской (дверь справа), затем почините механизм';
   return '💡 Вернитесь в коридор и потяните рычаг';
 }
 
@@ -291,7 +316,21 @@ btnReset.addEventListener('click', () => {
   localStorage.removeItem('quest_save');
   location.reload();
 });
+function showFinalScreen() {
+  cutscene.innerHTML = `
+    <div>Игра пройдена</div>
+    <button id="btn-restart-final" style="margin-top: 20px; padding: 10px 20px; font-size: 16px; cursor: pointer;">
+      Начать заново
+    </button>
+  `;
+  cutscene.classList.remove('hidden');
+  character.classList.add('happy');
 
+  document.getElementById('btn-restart-final').addEventListener('click', () => {
+    localStorage.removeItem('quest_save');
+    location.reload();
+  });
+}
 
 // -------------------- ЗАПУСК --------------------
 loadProgress();
