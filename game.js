@@ -186,11 +186,11 @@ function tryFixMechanism() {
     return;
   }
   if (State.selectedItem !== 'part1' && State.selectedItem !== 'part2') {
-    showThought('Выберите деталь в инвентаре и примените к механизму.');
+    showThought('Выберите деталь в инвентаре.');
     return;
   }
-const hasPart1 = State.inventory.includes('part1');
-const hasPart2 = State.inventory.includes('part2');
+
+  State.flags.mechanismFixed = true;
   State.inventory = State.inventory.filter(i => i !== 'part1' && i !== 'part2');
   State.selectedItem = null;
 
