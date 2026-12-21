@@ -127,14 +127,20 @@ function renderInventory() {
     slot.textContent = item.emoji;
     slot.title = item.name + ' (ПКМ — убрать)';
 
-slot.addEventListener('contextmenu', (e) => {
-  e.preventDefault();
-  State.inventory = State.inventory.filter(i => i !== itemId);
-  if (State.selectedItem === itemId) State.selectedItem = null;
-  showThought('Предмет убран');
-  renderLocation();
-  saveProgress();
-});
+    slot.addEventListener('click', () => {
+      State.selectedItem = State.selectedItem === itemId ? null : itemId;
+      showThought(State.selectedItem ? `${item.name} выбран` : 'Выбор предмета снят');
+      renderLocation();
+    });
+
+    slot.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      State.inventory = State.inventory.filter(i => i !== itemId);
+      if (State.selectedItem === itemId) State.selectedItem = null;
+      showThought('Предмет убран');
+      renderLocation();
+      saveProgress();
+    });
 
     inventorySlots.appendChild(slot);
   });
@@ -174,7 +180,16 @@ if (!State.inventory.includes('key')) {
 }
 
 function tryPullLever() {
-  showThought('Рычаг не двигается. Кажется, не хватает детали...');
+  if (!State.flags.mechanismFixed) {
+    showThought('Рычаг не двигается. Кажется, не хватает детали...');
+    return;
+  }
+
+  State.flags.leverFound = true;
+  State.flags.escaped = true;
+  showCutscene('Рычаг сработал — вы нашли выход!', () => {
+    saveProgress();
+  });
 }
 
 function tryFixMechanism() {
