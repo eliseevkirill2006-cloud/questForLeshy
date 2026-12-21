@@ -125,30 +125,28 @@ function renderInventory() {
     slot.className = 'inventory-slot';
     if (State.selectedItem === itemId) slot.classList.add('selected');
     slot.textContent = item.emoji;
-    slot.title = item.name;
+    slot.title = item.name + ' (ПКМ — убрать)';
 
-    slot.addEventListener('click', () => {
-      State.selectedItem = State.selectedItem === itemId ? null : itemId;
-      renderInventory();
-    });
+slot.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  State.inventory = State.inventory.filter(i => i !== itemId);
+  if (State.selectedItem === itemId) State.selectedItem = null;
+  showThought('Предмет убран');
+  renderLocation();
+  saveProgress();
+});
 
     inventorySlots.appendChild(slot);
   });
 }
 
 function isCollected(id) {
-  if (id === 'key') return State.flags.keyCollected;
-  if (id === 'part1') return State.flags.mechanismPartsCollected >= 1;
-  if (id === 'part2') return State.flags.mechanismPartsCollected >= 2;
-  return false;
+  return State.inventory.includes(id);
 }
 
 // -------------------- ДЕЙСТВИЯ --------------------
 function collectItem(id, name) {
-  if (isCollected(id)) return;
-
-  if (id === 'key') State.flags.keyCollected = true;
-  if (id === 'part1' || id === 'part2') State.flags.mechanismPartsCollected++;
+  if (State.inventory.includes(id)) return;
 
   State.inventory.push(id);
   character.classList.add('happy');
@@ -158,12 +156,11 @@ function collectItem(id, name) {
   renderLocation();
   saveProgress();
 }
-
 function tryOpenDoor() {
-  if (!State.flags.keyCollected) {
-    showThought('Дверь заперта. Нужен ключ.');
-    return;
-  }
+if (!State.inventory.includes('key')) {
+  showThought('Дверь заперта. Нужен ключ.');
+  return;
+}
   if (State.selectedItem !== 'key') {
     showThought('Ключ есть, но нужно выбрать его в инвентаре.');
     return;
@@ -192,8 +189,8 @@ function tryFixMechanism() {
     showThought('Выберите деталь в инвентаре и примените к механизму.');
     return;
   }
-
-  State.flags.mechanismFixed = true;
+const hasPart1 = State.inventory.includes('part1');
+const hasPart2 = State.inventory.includes('part2');
   State.inventory = State.inventory.filter(i => i !== 'part1' && i !== 'part2');
   State.selectedItem = null;
 
@@ -243,10 +240,14 @@ btnHint.addEventListener('click', () => {
 });
 
 function getHint() {
-  if (!State.flags.keyCollected) return '💡 Осмотритесь: в комнате есть что-то полезное';
-  if (!State.flags.doorOpened) return '💡 Выберите ключ в инвентаре и нажмите на дверь';
-  if (State.flags.mechanismPartsCollected < 2) return '💡 В коридоре и мастерской есть детали механизма';
-  if (!State.flags.mechanismFixed) return '💡 Соберите обе детали и примените к механизму в мастерской';
+  if (!State.inventory.includes('key') && !State.flags.doorOpened)
+    return '💡 Осмотритесь: в комнате есть что-то полезное';
+  if (State.inventory.includes('key') && !State.flags.doorOpened)
+    return '💡 Выберите ключ в инвентаре и нажмите на дверь';
+  if (!State.flags.doorOpened)
+    return '💡 Откройте дверь ключом';
+  if (!State.flags.mechanismFixed)
+    return '💡 Найдите детали механизма в коридоре и мастерской';
   return '💡 Вернитесь в коридор и потяните рычаг';
 }
 
@@ -275,6 +276,7 @@ btnReset.addEventListener('click', () => {
   localStorage.removeItem('quest_save');
   location.reload();
 });
+
 
 // -------------------- ЗАПУСК --------------------
 loadProgress();
