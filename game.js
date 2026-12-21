@@ -247,11 +247,20 @@ function showThought(text) {
   thoughtBubble.textContent = text;
   thoughtBubble.classList.remove('hidden');
 
+  // Вычисляем центр персонажа по горизонтали и его верхний край
+  const charCenterX = character.offsetLeft + character.offsetWidth / 2;
+  const charTopY = character.offsetTop;
+
+  thoughtBubble.style.left = charCenterX + 'px';
+  thoughtBubble.style.top = (charTopY - 15) + 'px'; // отступ 15px над головой
+  thoughtBubble.style.transform = 'translate(-50%, -100%)';
+
   if (thoughtTimeout) clearTimeout(thoughtTimeout);
   thoughtTimeout = setTimeout(() => {
     thoughtBubble.classList.add('hidden');
   }, 3000);
 }
+
 
 function showCutscene(text, callback) {
   cutscene.textContent = text;
